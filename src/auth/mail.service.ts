@@ -1,29 +1,38 @@
-import * as nodemailer from 'nodemailer';
+import sgMail from '@sendgrid/mail';
 
 export class MailService {
-  private transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+  private readonly fromEmail: string;
+
+  constructor() {
+    if (!process.env.SENDGRID_API_KEY) {
+      throw new Error('SENDGRID_API_KEY is not defined');
+    }
+
+    if (!process.env.EMAIL_FROM) {
+      throw new Error('EMAIL_FROM is not defined');
+    }
+
+    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+    this.fromEmail = process.env.EMAIL_FROM;
+  }
 
   async sendVerificationEmail(email: string, token: string) {
-    //const link = `${process.env.APP_URL}/api/v1/auth/verify-email?token=${token}`;
     const link = `${process.env.APP_URL}/api/v1/auth/verify-email?token=${token}`;
 
-    await this.transporter.sendMail({
-      from: `"Schedula" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'Verify your email',
-      html: `
-        <h3>Email Verification</h3>
-        <p>Click the link below to verify your email:</p>
-        <a href="${link}">${link}</a>
-      `,
-    });
+    try {
+      await sgMail.send({
+        to: email,
+        from: this.fromEmail,
+        subject: 'Verify your email',
+        html: `
+          <h3>Email Verification</h3>
+          <p>Click the link below to verify your email:</p>
+          <a href="${link}">${link}</a>
+        `,
+      });
+    } catch (error) {
+      // Do NOT throw – email failure should not block signup
+      console.error('SendGrid email error:', error);
+    }
   }
 }
